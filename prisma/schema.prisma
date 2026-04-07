@@ -1,0 +1,39 @@
+// Строки подключения задаются в prisma.config.ts (Prisma ORM 7+).
+// Документация: docs/prisma-supabase-ru.md
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Профиль = 1:1 с auth.users.id (создаётся триггером при регистрации).
+/// storage_used_bytes обновляет триггер на таблице files.
+model Profile {
+  id                String   @id @db.Uuid
+  storageUsedBytes  BigInt   @default(0) @map("storage_used_bytes")
+  storageQuotaBytes BigInt   @default(1073741824) @map("storage_quota_bytes") // 1 GiB
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  files             File[]
+
+  @@map("profiles")
+}
+
+model File {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  name        String
+  sizeBytes   BigInt   @map("size_bytes")
+  storagePath String   @unique @map("storage_path")
+  mimeType    String?  @map("mime_type")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("files")
+}
